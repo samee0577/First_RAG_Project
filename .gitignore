@@ -11,4 +11,4 @@ wheels/
 .env
 CLAUDE.md
 
-data/*
+data/vector_store/
