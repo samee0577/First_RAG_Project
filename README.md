@@ -8,6 +8,22 @@ query1:
 query2:
 <img width="985" height="416" alt="image" src="https://github.com/user-attachments/assets/44ed9593-2fbc-446e-bcb4-1f6b0c2a4255" />
 
+## Status
+
+Being upgraded step by step from a single notebook into a multi-document, permission-aware, evaluated knowledge base.
+
+**Current phase: 0 (Foundation)** — moving the notebook into `src/` modules.
+
+| Step | Notebook | `src/` module |
+|---|---|---|
+| Loading | ✅ | ✅ `loader.py` |
+| Chunking + deterministic IDs | ✅ | ✅ `chunker.py` |
+| Embeddings | ✅ | ⬜ |
+| Vector store | ✅ | ⬜ |
+| Retrieval | ✅ | ⬜ |
+| Generation | ✅ | ⬜ |
+| End-to-end query script | – | ⬜ |
+
 ## What it does
 
 Loads documents (PDF, with some experimentation on text and Excel files), splits them into chunks, embeds those chunks, and stores them in a vector database for retrieval. Retrieved chunks are then passed to an LLM to generate a grounded answer to a user's query.
@@ -21,7 +37,8 @@ Document (PDF) → Chunking → Embedding → ChromaDB (vector store) → Retrie
 ```
 
 - **Document loading:** PDFs (primary), with initial experiments on text and Excel files
-- **Chunking:** splits documents into smaller passages before embedding
+- **Chunking:** splits pages into passages of up to 1000 characters with a 200-character overlap
+- **Chunk IDs:** deterministic (`source_page_chunknumber`) and upserted, so re-ingesting the same PDF doesn't create duplicates
 - **Embedding model:** [`sentence-transformers/all-MiniLM-L6-v2`](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2) — a lightweight, fast open-source embedding model
 - **Vector store:** [ChromaDB](https://www.trychroma.com/)
 - **LLM:** `openai/gpt-oss-20b`, served via [Groq](https://groq.com/) for fast inference
@@ -39,33 +56,38 @@ cd First_RAG_Project
 uv sync
 ```
 
-You'll need a Groq API key set as an environment variable to run generation:
+You'll need a Groq API key to run generation. Put it in a `.env` file at the project root (gitignored):
 
-```bash
-export GROQ_API_KEY=your_key_here
+```
+GROQ_API_KEY=your_key_here
 ```
 
 ## Usage
 
-Open the notebook in `notebook/` and run through the cells top to bottom:
-
-```bash
-uv run jupyter notebook
-```
+**Full pipeline (notebook):** open `notebook/pdf_loader.ipynb` in an editor with Jupyter support (e.g. VS Code), select the `.venv` kernel, and run the cells top to bottom.
 
 This will:
-1. Load and chunk a PDF from `data/`
+1. Load and chunk the PDFs in `data/pdf/`
 2. Embed the chunks using MiniLM
 3. Store embeddings in ChromaDB
 4. Retrieve relevant chunks for a query
 5. Generate an answer using `openai/gpt-oss-20b` via Groq
 
+**Modules so far:** run from the project root:
+
+```bash
+uv run python src/rag_langchain/loader.py    # load PDFs into pages
+uv run python src/rag_langchain/chunker.py   # load + chunk, print chunk IDs
+```
+
 ## Project structure
 
 ```
 ├── data/                  # sample source documents
-├── notebook/               # exploratory RAG pipeline notebook
-├── src/rag_langchain/       # core pipeline code
+├── notebook/              # full RAG pipeline (exploratory)
+├── src/rag_langchain/
+│   ├── loader.py          # PDF → pages with metadata
+│   └── chunker.py         # pages → chunks with IDs
 ├── pyproject.toml
 └── requirements.txt
 ```
@@ -81,8 +103,18 @@ This will:
 - Text and Excel loading were tested only through the embedding stage, not full generation
 - No chunk-size/overlap tuning experiments yet
 - No evaluation of retrieval quality (e.g. precision/recall on retrieved chunks)
-- Not deployed — run locally via the notebook
-- Possible next steps: add a simple CLI or Streamlit UI, support multiple file types end-to-end, experiment with chunk size and retrieval top-k
+- Not deployed — runs locally
+
+### Roadmap
+
+0. **Foundation** — `src/` modules, one end-to-end query script *(in progress)*
+1. **Citations** — every answer lists file + page
+2. **Retrieval evaluation** — recall@k and MRR baseline
+3. **Collections + multi-document** — upload, list, delete, re-index
+4. **Hybrid search** — BM25 + vector
+5. **Reranking** — cross-encoder
+6. **Answer quality evaluation** — faithfulness scoring
+7. **Permissions + API + UI** — FastAPI and React
 
 ## Why this project
 
